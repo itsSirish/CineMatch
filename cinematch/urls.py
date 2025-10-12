@@ -24,5 +24,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("accounts.urls")),
     path("movies/", include("movies.urls")),
+    path("groups/", include("groups.urls")),
     path("", landing_view, name='home'),
 ]

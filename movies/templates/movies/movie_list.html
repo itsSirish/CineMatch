@@ -3,6 +3,37 @@
 {% block title %}Movies - CineMatch{% endblock %}
 
 {% block content %}
+<!-- Join Group Section -->
+<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 12px; padding: 30px; margin-bottom: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <h2 style="color: white; margin: 0 0 20px 0; font-size: 24px;">Join a Group Session</h2>
+    <p style="color: rgba(255,255,255,0.9); margin-bottom: 20px;">Have a group code? Enter it below to join your friends and find the perfect movie together!</p>
+
+    <form id="joinGroupForm" style="display: flex; gap: 10px; align-items: flex-start;">
+        <div style="flex: 1;">
+            <input
+                type="text"
+                id="groupCode"
+                name="code"
+                placeholder="Enter 6-character group code (e.g., ABC123)"
+                maxlength="6"
+                style="width: 100%; padding: 12px 15px; border: 2px solid rgba(255,255,255,0.3); border-radius: 8px; font-size: 16px; text-transform: uppercase; background: rgba(255,255,255,0.95);"
+                required
+            />
+            <div id="errorMessage" style="color: #ffeb3b; margin-top: 8px; font-size: 14px; font-weight: 500; display: none;"></div>
+            <div id="successMessage" style="color: #4caf50; margin-top: 8px; font-size: 14px; font-weight: 500; display: none;"></div>
+        </div>
+        <button
+            type="submit"
+            id="joinButton"
+            style="padding: 12px 30px; background: white; color: #667eea; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: all 0.3s; white-space: nowrap;"
+            onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 12px rgba(0,0,0,0.2)';"
+            onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none';"
+        >
+            Join Group
+        </button>
+    </form>
+</div>
+
 <div class="movie-grid">
     {% for movie in page_obj %}
     <div class="movie-card">
@@ -53,4 +84,99 @@
     {% endif %}
 </div>
 {% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('joinGroupForm');
+    const codeInput = document.getElementById('groupCode');
+    const joinButton = document.getElementById('joinButton');
+    const errorMessage = document.getElementById('errorMessage');
+    const successMessage = document.getElementById('successMessage');
+
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        // Clear previous messages
+        errorMessage.style.display = 'none';
+        successMessage.style.display = 'none';
+
+        // Get the code and trim/uppercase it
+        const code = codeInput.value.trim().toUpperCase();
+
+        // Validate code
+        if (!code) {
+            errorMessage.textContent = 'Please enter a group code';
+            errorMessage.style.display = 'block';
+            return;
+        }
+
+        if (code.length !== 6) {
+            errorMessage.textContent = 'Group code must be 6 characters';
+            errorMessage.style.display = 'block';
+            return;
+        }
+
+        // Disable button and show loading state
+        joinButton.disabled = true;
+        joinButton.textContent = 'Joining...';
+
+        try {
+            // Get CSRF token
+            const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || getCookie('csrftoken');
+
+            // Make API call
+            const response = await fetch('/groups/join/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify({ code: code })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                // Success! Show message and redirect
+                successMessage.textContent = data.message || 'Successfully joined group!';
+                successMessage.style.display = 'block';
+                codeInput.value = '';
+
+                // Redirect to group lobby after a short delay
+                setTimeout(() => {
+                    window.location.href = data.redirect_url || `/groups/${data.group_id}/`;
+                }, 1000);
+            } else {
+                // Error - show error message
+                errorMessage.textContent = data.error || 'Invalid Code';
+                errorMessage.style.display = 'block';
+                joinButton.disabled = false;
+                joinButton.textContent = 'Join Group';
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            errorMessage.textContent = 'An error occurred. Please try again.';
+            errorMessage.style.display = 'block';
+            joinButton.disabled = false;
+            joinButton.textContent = 'Join Group';
+        }
+    });
+
+    // Helper function to get CSRF token from cookie
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+});
+</script>
 {% endblock %}
